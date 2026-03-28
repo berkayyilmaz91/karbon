@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Karbon Ayak Izi Hesaplama | HLS Muhendislik</title>
+  <meta name="description" content="GHG Protocol standartlarina uygun kurumsal karbon ayak izi hesaplayici. Scope 1/2/3 kapsamli, DEFRA 2024 emisyon faktorleri.">
+  <link rel="icon" href="https://hlservis.com/view/images/upload/genel/hls_calisma.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ====== RESET & BASE ====== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --primary: #1a1a2e;
+      --secondary: #e8920b;
+      --accent: #f5a623;
+      --white: #ffffff;
+      --light: #f8f9fa;
+      --text: #2c3e50;
+      --text-light: #7f8c8d;
+      --danger: #e74c3c;
+      --warning: #f39c12;
+      --info: #3498db;
+      --success: #27ae60;
+      --radius: 8px;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text);
+      background: var(--light);
+      line-height: 1.6;
+    }
+
+    /* ====== HEADER ====== */
+    .site-header {
+      background: var(--primary);
+      padding: 0 2rem;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 2px 20px rgba(0,0,0,0.15);
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 70px;
+    }
+    .logo { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; }
+    .logo img { height: 40px; filter: brightness(0) invert(1); }
+    .logo span { color: var(--white); font-weight: 700; font-size: 1.1rem; letter-spacing: 0.5px; }
+    .header-nav { display: flex; align-items: center; gap: 0.25rem; }
+    .header-nav a {
+      color: rgba(255,255,255,0.7);
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 500;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+    .header-nav a:hover { color: var(--white); background: rgba(255,255,255,0.08); }
+    .header-nav a.active { color: var(--secondary); background: rgba(232,146,11,0.1); }
+    .nav-toggle { display: none; background: none; border: none; color: var(--white); font-size: 1.5rem; cursor: pointer; }
+
+    /* ====== CONTAINER ====== */
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem; }
+
+    /* ====== PAGE HEADER ====== */
+    .page-header { text-align: center; margin-bottom: 2.5rem; padding-top: 1rem; }
+    .section-label {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      color: var(--secondary);
+      margin-bottom: 0.75rem;
+    }
+    .page-header h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.2rem;
+      color: var(--primary);
+      margin-bottom: 0.75rem;
+    }
+    .page-header p {
+      font-size: 0.95rem;
+      color: var(--text-light);
+      max-width: 700px;
+      margin: 0 auto;
+      line-height: 1.7;
+    }
+
+    /* ====== STEPS BAR ====== */
+    .steps-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 2.5rem;
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    .step-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      padding: 0.5rem 1rem;
+      border-radius: 30px;
+      transition: all 0.3s;
+      user-select: none;
+    }
+    .step-num {
+      width: 32px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,0,0,0.08);
+      color: var(--text-light);
+      border-radius: 50%;
+      font-size: 0.82rem;
+      font-weight: 700;
+      transition: all 0.3s;
+    }
+    .step-label {
+      font-size: 0.8rem;
+      color: var(--text-light);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .step-item.active { background: var(--primary); }
+    .step-item.active .step-num { background: var(--secondary); color: var(--white); }
+    .step-item.active .step-label { color: var(--white); }
+    .step-item.done .step-num { background: var(--success); color: var(--white); }
+    .step-item.done .step-label { color: var(--primary); }
+    .step-line {
+      width: 40px; height: 2px;
+      background: rgba(0,0,0,0.1);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+    .step-line.active { background: var(--success); }
+
+    /* ====== CARD ====== */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 2rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+      margin-bottom: 2rem;
+    }
+    .card h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      color: var(--primary);
+      margin-bottom: 1rem;
+    }
+    .card-icon { font-size: 3rem; margin-bottom: 1rem; }
+    .card-desc { font-size: 0.95rem; color: var(--text-light); line-height: 1.7; margin-bottom: 2rem; }
+    .step-card { max-width: 900px; margin-left: auto; margin-right: auto; }
+
+    /* ====== FORMS ====== */
+    .form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin-bottom: 2rem; }
+    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+    .form-group label {
+      font-size: 0.78rem; font-weight: 600;
+      color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .form-group input, .form-group select {
+      padding: 0.7rem 0.9rem;
+      border: 1px solid rgba(0,0,0,0.12);
+      border-radius: 4px;
+      font-size: 0.9rem;
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      background: var(--white);
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    .form-group input:focus, .form-group select:focus {
+      outline: none;
+      border-color: var(--secondary);
+      box-shadow: 0 0 0 3px rgba(232,146,11,0.12);
+    }
+
+    /* ====== INFO BOX ====== */
+    .info-box {
+      background: rgba(52,152,219,0.06);
+      border: 1px solid rgba(52,152,219,0.15);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-top: 1.5rem;
+    }
+    .info-box h4 { font-size: 0.9rem; font-weight: 700; color: var(--primary); margin-bottom: 1rem; }
+    .info-box p { font-size: 0.88rem; color: var(--text-light); line-height: 1.7; margin: 0; }
+
+    .scope-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .scope-info { padding: 1rem; border-radius: 6px; }
+    .scope-info strong { display: block; font-size: 0.82rem; margin-bottom: 0.4rem; }
+    .scope-info p { font-size: 0.8rem; line-height: 1.6; }
+    .scope-info.s1 { background: rgba(231,76,60,0.08); border-left: 3px solid var(--danger); }
+    .scope-info.s1 strong { color: var(--danger); }
+    .scope-info.s2 { background: rgba(243,156,18,0.08); border-left: 3px solid var(--warning); }
+    .scope-info.s2 strong { color: var(--warning); }
+    .scope-info.s3 { background: rgba(52,152,219,0.08); border-left: 3px solid var(--info); }
+    .scope-info.s3 strong { color: var(--info); }
+
+    /* ====== SCOPE BADGE ====== */
+    .scope-badge {
+      display: inline-block;
+      padding: 0.3rem 1rem;
+      border-radius: 20px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--white);
+      margin-bottom: 1rem;
+    }
+    .scope-badge.s1 { background: var(--danger); }
+    .scope-badge.s2 { background: var(--warning); }
+    .scope-badge.s3 { background: var(--info); }
+
+    /* ====== CATEGORY BLOCK ====== */
+    .category-block { margin-bottom: 2rem; border: 1px solid rgba(0,0,0,0.06); border-radius: var(--radius); overflow: hidden; }
+    .category-header {
+      display: flex; align-items: center; gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      background: var(--light);
+      border-bottom: 1px solid rgba(0,0,0,0.06);
+    }
+    .cat-icon { font-size: 1.3rem; }
+    .category-header h4 { font-size: 0.9rem; font-weight: 700; color: var(--primary); flex: 1; margin: 0; }
+    .cat-total { font-size: 0.85rem; color: var(--text-light); font-weight: 600; }
+    .cat-total.has-value { color: var(--primary); }
+
+    .items-grid { padding: 0.5rem 0; }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr auto auto;
+      gap: 1rem; align-items: center;
+      padding: 0.75rem 1.25rem;
+      border-bottom: 1px solid rgba(0,0,0,0.03);
+      transition: background 0.2s;
+    }
+    .item-row:hover { background: rgba(232,146,11,0.03); }
+    .item-row:last-child { border-bottom: none; }
+    .item-info label { display: block; font-size: 0.88rem; color: var(--text); font-weight: 500; cursor: default; }
+    .item-info small { display: block; font-size: 0.75rem; color: var(--text-light); margin-top: 0.15rem; }
+    .item-input { display: flex; align-items: center; gap: 0.5rem; }
+    .item-input input {
+      width: 120px; padding: 0.5rem 0.7rem;
+      border: 1px solid rgba(0,0,0,0.12); border-radius: 4px;
+      font-size: 0.88rem; font-family: 'Inter', sans-serif;
+      text-align: right; color: var(--text);
+    }
+    .item-input input:focus { outline: none; border-color: var(--secondary); box-shadow: 0 0 0 2px rgba(232,146,11,0.12); }
+    .item-unit { font-size: 0.75rem; color: var(--text-light); white-space: nowrap; min-width: 60px; }
+    .item-result { font-size: 0.85rem; font-weight: 600; color: var(--text-light); white-space: nowrap; text-align: right; min-width: 130px; }
+    .item-result.has-value { color: var(--primary); }
+    .item-factor { font-size: 0.68rem; color: rgba(0,0,0,0.3); white-space: nowrap; min-width: 150px; }
+
+    /* ====== SCOPE SUMMARY ====== */
+    .scope-summary {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1.25rem 1.5rem; border-radius: var(--radius); margin-top: 1.5rem;
+    }
+    .scope-summary span { font-size: 0.9rem; font-weight: 600; color: var(--white); }
+    .scope-summary strong { font-size: 1.3rem; font-family: 'Playfair Display', serif; color: var(--white); }
+    .scope-summary.s1 { background: var(--danger); }
+    .scope-summary.s2 { background: var(--warning); }
+    .scope-summary.s3 { background: var(--info); }
+
+    /* ====== RESULTS ====== */
+    .result-hero { border-top: 5px solid var(--secondary); padding: 2.5rem; }
+    .result-hero-inner { display: grid; grid-template-columns: 1fr 300px; gap: 3rem; align-items: center; }
+    .org-badge {
+      display: inline-block; background: var(--light); padding: 0.3rem 1rem;
+      border-radius: 20px; font-size: 0.82rem; color: var(--text-light); margin-bottom: 1rem;
+    }
+    .result-main h2 { font-size: 1.3rem; color: var(--text-light); font-weight: 400; margin-bottom: 0.75rem; }
+    .grand-total { margin-bottom: 1rem; }
+    .total-value { font-family: 'Playfair Display', serif; font-size: 3.5rem; font-weight: 700; color: var(--primary); line-height: 1; }
+    .total-unit { display: block; font-size: 1rem; color: var(--text-light); margin-top: 0.25rem; }
+    .per-employee {
+      padding: 0.75rem 1rem; background: var(--light); border-radius: 6px; display: inline-block;
+      font-size: 0.9rem; color: var(--text-light);
+    }
+    .per-employee strong { color: var(--secondary); }
+
+    /* ====== DONUT CHART ====== */
+    .donut-chart {
+      width: 200px; height: 200px; border-radius: 50%;
+      background: conic-gradient(var(--danger) 0% var(--s1-pct), var(--warning) var(--s1-pct) var(--s12-pct), var(--info) var(--s12-pct) 100%);
+      position: relative; margin: 0 auto;
+    }
+    .donut-center {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      width: 120px; height: 120px; background: var(--white); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.82rem; font-weight: 700; color: var(--text-light);
+    }
+    .chart-legend { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 1.25rem; }
+    .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--text); }
+    .legend-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+    /* ====== SCOPE CARDS ====== */
+    .scope-cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    .scope-card { border-top: 4px solid; padding: 1.5rem; }
+    .scope-card-head { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+    .scope-num {
+      width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+      color: var(--white); border-radius: 50%; font-weight: 800; font-size: 1rem;
+    }
+    .scope-card-head h4 { font-size: 0.9rem; font-weight: 700; color: var(--primary); margin: 0; }
+    .scope-card-head small { display: block; font-size: 0.72rem; color: var(--text-light); }
+    .scope-card-value { font-family: 'Playfair Display', serif; font-size: 1.8rem; font-weight: 700; color: var(--primary); margin-bottom: 0.75rem; }
+    .scope-card-bar { height: 6px; background: rgba(0,0,0,0.06); border-radius: 3px; overflow: hidden; margin-bottom: 0.25rem; }
+    .bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+    .scope-card-pct { font-size: 0.82rem; font-weight: 600; color: var(--text-light); }
+    .scope-categories { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid rgba(0,0,0,0.06); }
+    .scope-cat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 0; font-size: 0.82rem; }
+    .scope-cat-row span { color: var(--text-light); }
+    .scope-cat-row strong { color: var(--primary); font-size: 0.82rem; }
+
+    /* ====== CONTRIBUTORS ====== */
+    .contributors-list { margin-top: 1rem; }
+    .contributor-row {
+      display: grid; grid-template-columns: 40px 1fr 2fr auto;
+      gap: 1rem; align-items: center; padding: 0.75rem 0;
+      border-bottom: 1px solid rgba(0,0,0,0.04);
+    }
+    .contrib-rank { font-size: 0.82rem; font-weight: 800; color: var(--secondary); }
+    .contrib-label { font-size: 0.88rem; color: var(--text); }
+    .contrib-bar-wrap { height: 8px; background: rgba(0,0,0,0.04); border-radius: 4px; overflow: hidden; }
+    .contrib-bar { height: 100%; background: linear-gradient(90deg, var(--secondary), #e8d5b0); border-radius: 4px; transition: width 0.5s ease; }
+    .contrib-value { font-size: 0.85rem; color: var(--primary); white-space: nowrap; }
+
+    /* ====== RECOMMENDATIONS ====== */
+    .recommendations { border-left: 4px solid var(--success); }
+    .recs-list { margin-top: 1rem; }
+    .rec-item { display: flex; gap: 1rem; align-items: flex-start; padding: 0.75rem 0; border-bottom: 1px solid rgba(0,0,0,0.04); }
+    .rec-num {
+      width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+      background: rgba(39,174,96,0.1); color: var(--success); border-radius: 50%;
+      font-size: 0.78rem; font-weight: 800; flex-shrink: 0;
+    }
+    .rec-item p { font-size: 0.9rem; color: var(--text); line-height: 1.6; margin: 0; }
+
+    /* ====== METHODOLOGY ====== */
+    .method-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1rem; }
+    .method-grid h5 { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: var(--secondary); margin-bottom: 0.25rem; }
+    .method-grid p { font-size: 0.85rem; color: var(--text); margin: 0; }
+    .method-note { font-size: 0.88rem; color: var(--text-light); padding: 1rem; background: var(--light); border-radius: 4px; margin: 0; }
+
+    /* ====== NAVIGATION ====== */
+    .step-nav {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 1rem 0 3rem; max-width: 900px; margin: 0 auto;
+    }
+    .btn-nav {
+      background: transparent; border: 1px solid rgba(0,0,0,0.15);
+      padding: 0.75rem 1.75rem; border-radius: 4px;
+      font-size: 0.88rem; color: var(--text); cursor: pointer; transition: all 0.2s;
+      font-family: 'Inter', sans-serif;
+    }
+    .btn-nav:hover { border-color: var(--secondary); color: var(--secondary); }
+    .btn-primary {
+      background: var(--secondary); color: var(--white); border: none;
+      padding: 0.75rem 2rem; border-radius: 4px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      font-family: 'Inter', sans-serif; transition: all 0.2s;
+    }
+    .btn-primary:hover { background: #d4830a; transform: translateY(-1px); }
+    .yazdir-btn { width: 100%; max-width: 400px; margin: 2rem auto; display: flex; justify-content: center; }
+
+    /* ====== FOOTER ====== */
+    .site-footer {
+      background: var(--primary);
+      color: rgba(255,255,255,0.6);
+      padding: 3rem 2rem 1.5rem;
+      margin-top: 2rem;
+    }
+    .footer-inner {
+      max-width: 1200px; margin: 0 auto;
+      display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 3rem;
+    }
+    .footer-brand p { font-size: 0.85rem; line-height: 1.7; margin-top: 0.75rem; }
+    .footer-links h5, .footer-contact h5 {
+      color: var(--white); font-size: 0.82rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 1rem;
+    }
+    .footer-links ul { list-style: none; }
+    .footer-links li { margin-bottom: 0.5rem; }
+    .footer-links a { color: rgba(255,255,255,0.6); text-decoration: none; font-size: 0.85rem; transition: color 0.2s; }
+    .footer-links a:hover { color: var(--secondary); }
+    .footer-contact p { font-size: 0.85rem; margin-bottom: 0.5rem; }
+    .footer-bottom {
+      max-width: 1200px; margin: 2rem auto 0;
+      padding-top: 1.5rem; border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.78rem;
+    }
+    .footer-bottom a { color: var(--secondary); text-decoration: none; }
+
+    /* ====== PRINT ====== */
+    @media print {
+      .site-header, .site-footer, .step-nav, .steps-bar, .yazdir-btn { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+      .scope-summary, .donut-chart, .scope-num, .scope-badge, .bar-fill, .contrib-bar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+
+    /* ====== RESPONSIVE ====== */
+    @media (max-width: 968px) {
+      .result-hero-inner { grid-template-columns: 1fr; }
+      .scope-cards-grid { grid-template-columns: 1fr; }
+      .form-grid-3 { grid-template-columns: 1fr; }
+      .scope-info-grid { grid-template-columns: 1fr; }
+      .method-grid { grid-template-columns: repeat(2, 1fr); }
+      .contributor-row { grid-template-columns: 30px 1fr auto; }
+      .contrib-bar-wrap { display: none; }
+      .item-row { grid-template-columns: 1fr; gap: 0.5rem; }
+      .item-factor { display: none; }
+      .steps-bar { gap: 0.25rem; }
+      .step-label { display: none; }
+      .step-line { width: 20px; }
+      .footer-inner { grid-template-columns: 1fr; gap: 2rem; }
+      .footer-bottom { flex-direction: column; gap: 0.5rem; text-align: center; }
+      .header-nav { display: none; }
+      .header-nav.open { display: flex; flex-direction: column; position: absolute; top: 70px; left: 0; right: 0; background: var(--primary); padding: 1rem; }
+      .nav-toggle { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ====== HEADER ====== -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="https://hlservis.com/" class="logo">
+        <img src="https://hlservis.com/view/images/upload/genel/hls_calisma.svg" alt="HLS Muhendislik">
+        <span>HLS Muhendislik</span>
+      </a>
+      <button class="nav-toggle" onclick="document.querySelector('.header-nav').classList.toggle('open')">&#9776;</button>
+      <nav class="header-nav">
+        <a href="https://hlservis.com/">Ana Sayfa</a>
+        <a href="https://hlservis.com/hakkimizda">Hakkimizda</a>
+        <a href="https://hlservis.com/muhendislik">Muhendislik</a>
+        <a href="https://hlservis.com/hizmetler">Hizmetlerimiz</a>
+        <a href="#" class="active">Karbon Ayak Izi</a>
+        <a href="https://hlservis.com/iletisim">Iletisim</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ====== MAIN CONTENT ====== -->
+  <main class="container">
+
+    <div class="page-header">
+      <span class="section-label">Surdurulebilirlik</span>
+      <h2>Karbon Ayak Izi Hesaplama</h2>
+      <p>GHG Protocol standartlarina uygun, Scope 1/2/3 kapsamli kurumsal karbon ayak izi hesaplayici. DEFRA 2024 emisyon faktorleri kullanilmaktadir.</p>
+    </div>
+
+    <div class="steps-bar" id="stepsBar"></div>
+    <div id="stepContent"></div>
+    <div id="stepNav"></div>
+
+  </main>
+
+  <!-- ====== FOOTER ====== -->
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <strong style="color:#fff; font-size:1.1rem;">HLS Muhendislik</strong>
+        <p>Gelecege Yon Veren Muhendislik Cozumleri. 10+ yillik deneyim ile endustriyel muhendislik, proje yonetimi ve danismanlik hizmetleri.</p>
+      </div>
+      <div class="footer-links">
+        <h5>Hizli Erisim</h5>
+        <ul>
+          <li><a href="https://hlservis.com/">Ana Sayfa</a></li>
+          <li><a href="https://hlservis.com/hakkimizda">Hakkimizda</a></li>
+          <li><a href="https://hlservis.com/hizmetler">Hizmetlerimiz</a></li>
+          <li><a href="https://hlservis.com/iletisim">Iletisim</a></li>
+        </ul>
+      </div>
+      <div class="footer-contact">
+        <h5>Iletisim</h5>
+        <p>0 541 305 11 59</p>
+        <p>Atasehir / Istanbul</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>HLS Muhendislik 2024 Tum Haklari Saklidir.</span>
+      <a href="https://hlservis.com/">hlservis.com</a>
+    </div>
+  </footer>
+
+  <!-- ====== JAVASCRIPT ====== -->
+  <script>
+  (function() {
+    'use strict';
+
+    // ====== EMISSION FACTORS (DEFRA 2024, IEA, IPCC AR5) ======
+    const EF = {
+      naturalGas: 2.0454,
+      diesel: 2.5128,
+      gasoline: 2.168,
+      lpg: 1.5571,
+      coal: 2.3994,
+      companyCarDiesel: 0.168,
+      companyCarPetrol: 0.162,
+      r134a: 1300,
+      r410a: 2088,
+      r32: 675,
+      r404a: 3922,
+      r407c: 1774,
+      r22: 1810,
+      electricityTR: 0.4267,
+      flightDomestic: 0.2468,
+      flightShortHaul: 0.1559,
+      flightLongHaul: 0.117,
+      commuterCar: 0.1645,
+      commuterBus: 0.1032,
+      commuterRail: 0.035,
+      water: 0.421,
+      wasteLandfill: 0.467,
+      wasteRecycled: 0.021,
+      paperVirgin: 0.91,
+      paperRecycled: 0.73,
+    };
+
+    // ====== CATEGORIES ======
+    const categories = [
+      {
+        key: 'fuel', label: 'Yakit Tuketimi', scope: 1, icon: '\uD83D\uDD25',
+        items: [
+          { key: 'natGas', label: 'Dogalgaz', unit: 'm\u00B3/yil', value: 0, factor: EF.naturalGas, info: 'Isinma, mutfak, uretim amacli' },
+          { key: 'diesel', label: 'Dizel', unit: 'litre/yil', value: 0, factor: EF.diesel, info: 'Jenerator, is makinalari' },
+          { key: 'gasoline', label: 'Benzin', unit: 'litre/yil', value: 0, factor: EF.gasoline },
+          { key: 'lpg', label: 'LPG', unit: 'litre/yil', value: 0, factor: EF.lpg },
+          { key: 'coal', label: 'Komur', unit: 'kg/yil', value: 0, factor: EF.coal },
+        ]
+      },
+      {
+        key: 'fleet', label: 'Sirket Araclari', scope: 1, icon: '\uD83D\uDE97',
+        items: [
+          { key: 'fleetDiesel', label: 'Dizel Araclar (toplam)', unit: 'km/yil', value: 0, factor: EF.companyCarDiesel },
+          { key: 'fleetPetrol', label: 'Benzinli Araclar (toplam)', unit: 'km/yil', value: 0, factor: EF.companyCarPetrol },
+        ]
+      },
+      {
+        key: 'refrigerant', label: 'Sogutucu Gazlar (Kacak)', scope: 1, icon: '\u2744\uFE0F',
+        items: [
+          { key: 'r410a', label: 'R-410A', unit: 'kg/yil', value: 0, factor: EF.r410a, info: 'Split klima sistemleri' },
+          { key: 'r134a', label: 'R-134a', unit: 'kg/yil', value: 0, factor: EF.r134a, info: 'Arac klima, chiller' },
+          { key: 'r32', label: 'R-32', unit: 'kg/yil', value: 0, factor: EF.r32, info: 'Yeni nesil klimalar' },
+          { key: 'r404a', label: 'R-404A', unit: 'kg/yil', value: 0, factor: EF.r404a, info: 'Ticari sogutma' },
+        ]
+      },
+      {
+        key: 'electricity', label: 'Elektrik Tuketimi', scope: 2, icon: '\u26A1',
+        items: [
+          { key: 'elecTR', label: 'Elektrik (Turkiye Sebekesi)', unit: 'kWh/yil', value: 0, factor: EF.electricityTR, info: 'IEA Turkiye grid faktoru' },
+        ]
+      },
+      {
+        key: 'travel', label: 'Is Seyahatleri', scope: 3, icon: '\u2708\uFE0F',
+        items: [
+          { key: 'flightDom', label: 'Yurtici Ucus', unit: 'yolcu-km/yil', value: 0, factor: EF.flightDomestic, info: 'Radiatif zorlama dahil' },
+          { key: 'flightShort', label: 'Uluslararasi Kisa Mesafe (<3700km)', unit: 'yolcu-km/yil', value: 0, factor: EF.flightShortHaul },
+          { key: 'flightLong', label: 'Uluslararasi Uzun Mesafe (>3700km)', unit: 'yolcu-km/yil', value: 0, factor: EF.flightLongHaul },
+        ]
+      },
+      {
+        key: 'commute', label: 'Personel Ulasimi', scope: 3, icon: '\uD83D\uDE8C',
+        items: [
+          { key: 'commCar', label: 'Ozel Arac', unit: 'km/yil', value: 0, factor: EF.commuterCar, info: 'Tum calisanlarin toplami' },
+          { key: 'commBus', label: 'Otobus / Servis', unit: 'yolcu-km/yil', value: 0, factor: EF.commuterBus },
+          { key: 'commRail', label: 'Metro / Tren', unit: 'yolcu-km/yil', value: 0, factor: EF.commuterRail },
+        ]
+      },
+      {
+        key: 'water', label: 'Su Tuketimi', scope: 3, icon: '\uD83D\uDCA7',
+        items: [
+          { key: 'waterUse', label: 'Su (tedarik + aritma)', unit: 'm\u00B3/yil', value: 0, factor: EF.water },
+        ]
+      },
+      {
+        key: 'waste', label: 'Atik Yonetimi', scope: 3, icon: '\uD83D\uDDD1\uFE0F',
+        items: [
+          { key: 'wasteLand', label: 'Duzenli Depolama (cop)', unit: 'kg/yil', value: 0, factor: EF.wasteLandfill },
+          { key: 'wasteRecy', label: 'Geri Donusum', unit: 'kg/yil', value: 0, factor: EF.wasteRecycled },
+        ]
+      },
+      {
+        key: 'paper', label: 'Kagit Tuketimi', scope: 3, icon: '\uD83D\uDCC4',
+        items: [
+          { key: 'paperVir', label: 'Ham Kagit', unit: 'kg/yil', value: 0, factor: EF.paperVirgin },
+          { key: 'paperRec', label: 'Geri Donusum Kagit', unit: 'kg/yil', value: 0, factor: EF.paperRecycled },
+        ]
+      },
+    ];
+
+    const steps = [
+      { label: 'Kurulus Bilgisi', icon: '\uD83C\uDFE2' },
+      { label: 'Scope 1 \u2013 Dogrudan', icon: '\uD83D\uDD25' },
+      { label: 'Scope 2 \u2013 Enerji', icon: '\u26A1' },
+      { label: 'Scope 3 \u2013 Dolayli', icon: '\uD83C\uDF0D' },
+      { label: 'Sonuclar', icon: '\uD83D\uDCCA' },
+    ];
+
+    let activeStep = 0;
+    let orgName = '';
+    let reportYear = new Date().getFullYear();
+    let employeeCount = 0;
+
+    // ====== HELPERS ======
+    const $ = id => document.getElementById(id);
+    const formatTon = kg => (kg / 1000).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const formatKg = kg => kg.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const scopeCats = s => categories.filter(c => c.scope === s);
+    const catEmission = cat => cat.items.reduce((s, i) => s + i.value * i.factor, 0);
+    const scopeTotal = s => scopeCats(s).reduce((sum, c) => sum + catEmission(c), 0);
+    const grandTotal = () => categories.reduce((s, c) => s + catEmission(c), 0);
+
+    // ====== RENDER STEPS BAR ======
+    function renderSteps() {
+      let html = '';
+      steps.forEach((step, i) => {
+        const cls = i === activeStep ? 'active' : (i < activeStep ? 'done' : '');
+        const num = i < activeStep ? '\u2713' : (i + 1);
+        html += `<div class="step-item ${cls}" onclick="window.__goStep(${i})">
+          <span class="step-num">${num}</span>
+          <span class="step-label">${step.icon} ${step.label}</span>
+        </div>`;
+        if (i < steps.length - 1) {
+          html += `<div class="step-line ${i < activeStep ? 'active' : ''}"></div>`;
+        }
+      });
+      $('stepsBar').innerHTML = html;
+    }
+
+    // ====== RENDER CATEGORY BLOCK ======
+    function renderCategory(cat) {
+      const ce = catEmission(cat);
+      let items = '';
+      cat.items.forEach(item => {
+        const em = item.value * item.factor;
+        items += `<div class="item-row">
+          <div class="item-info">
+            <label>${item.label}</label>
+            ${item.info ? `<small>${item.info}</small>` : ''}
+          </div>
+          <div class="item-input">
+            <input type="number" min="0" step="any" placeholder="0" value="${item.value || ''}"
+              oninput="window.__updateItem('${cat.key}','${item.key}',this.value)">
+            <span class="item-unit">${item.unit}</span>
+          </div>
+          <div class="item-result ${em > 0 ? 'has-value' : ''}">${formatKg(em)} kg CO\u2082e</div>
+          <div class="item-factor">EF: ${item.factor} kg CO\u2082e/${item.unit.split('/')[0]}</div>
+        </div>`;
+      });
+      return `<div class="category-block">
+        <div class="category-header">
+          <span class="cat-icon">${cat.icon}</span>
+          <h4>${cat.label}</h4>
+          <span class="cat-total ${ce > 0 ? 'has-value' : ''}">${formatKg(ce)} kg CO\u2082e</span>
+        </div>
+        <div class="items-grid">${items}</div>
+      </div>`;
+    }
+
+    // ====== RENDER STEP CONTENT ======
+    function renderContent() {
+      let html = '';
+
+      if (activeStep === 0) {
+        html = `<div class="card step-card">
+          <div class="card-icon">\uD83C\uDFE2</div>
+          <h3>Kurulus Bilgileri</h3>
+          <p class="card-desc">Raporlama yapilacak kurulus bilgilerini giriniz.</p>
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>Kurulus Adi</label>
+              <input type="text" value="${orgName}" placeholder="Firma / Kurulus adi" oninput="window.__setOrg(this.value)">
+            </div>
+            <div class="form-group">
+              <label>Raporlama Yili</label>
+              <input type="number" value="${reportYear}" min="2020" max="2030" oninput="window.__setYear(this.value)">
+            </div>
+            <div class="form-group">
+              <label>Calisan Sayisi</label>
+              <input type="number" value="${employeeCount || ''}" min="0" placeholder="Kisi basi hesaplama icin" oninput="window.__setEmp(this.value)">
+            </div>
+          </div>
+          <div class="info-box">
+            <h4>\uD83D\uDCD8 GHG Protocol Hakkinda</h4>
+            <div class="scope-info-grid">
+              <div class="scope-info s1"><strong>Scope 1 \u2013 Dogrudan Emisyonlar</strong><p>Kurulusun sahip oldugu veya kontrol ettigi kaynaklardan cikan emisyonlar: yakit yanmasi, sirket araclari, sogutucu gaz kacaklari.</p></div>
+              <div class="scope-info s2"><strong>Scope 2 \u2013 Enerji Kaynakli Dolayli</strong><p>Satin alinan elektrik, buhar, isitma ve sogutmadan kaynaklanan emisyonlar.</p></div>
+              <div class="scope-info s3"><strong>Scope 3 \u2013 Diger Dolayli</strong><p>Deger zincirindeki tum diger dolayli emisyonlar: is seyahatleri, personel ulasimi, su, atik, malzeme.</p></div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      else if (activeStep >= 1 && activeStep <= 3) {
+        const scope = activeStep;
+        const badges = ['', 's1', 's2', 's3'];
+        const labels = ['', 'Dogrudan Emisyonlar', 'Enerji Kaynakli Dolayli Emisyonlar', 'Diger Dolayli Emisyonlar'];
+        const descs = ['',
+          'Kurulusun kendi kaynaklarindan cikan emisyonlar \u2014 yakit, araclar, sogutucu gazlar.',
+          'Satin alinan elektrik enerjisinden kaynaklanan emisyonlar.',
+          'Is seyahatleri, personel ulasimi, su, atik ve malzeme tuketimi kaynakli emisyonlar.'
+        ];
+        let cats = '';
+        scopeCats(scope).forEach(c => cats += renderCategory(c));
+
+        let extra = '';
+        if (scope === 2) {
+          extra = `<div class="info-box">
+            <h4>\uD83D\uDCA1 Turkiye Sebeke Faktoru</h4>
+            <p>Turkiye elektrik sebekesi karisim oranina gore emisyon faktoru <strong>0.4267 kg CO\u2082e/kWh</strong>'dir (IEA/Ember 2024). Bu deger komur ve dogalgaz agirlikli uretim kaynaklidir.</p>
+          </div>`;
+        }
+
+        html = `<div class="card step-card">
+          <div class="scope-badge ${badges[scope]}">SCOPE ${scope}</div>
+          <h3>${labels[scope]}</h3>
+          <p class="card-desc">${descs[scope]}</p>
+          ${cats}
+          ${extra}
+          <div class="scope-summary ${badges[scope]}">
+            <span>Scope ${scope} Toplam</span>
+            <strong>${formatTon(scopeTotal(scope))} ton CO\u2082e</strong>
+          </div>
+        </div>`;
+      }
+
+      else if (activeStep === 4) {
+        html = renderResults();
+      }
+
+      $('stepContent').innerHTML = html;
+
+      // Update donut if on results
+      if (activeStep === 4) {
+        const gt = grandTotal();
+        const s1p = gt > 0 ? (scopeTotal(1) / gt) * 100 : 33;
+        const s2p = gt > 0 ? (scopeTotal(2) / gt) * 100 : 33;
+        const donut = document.querySelector('.donut-chart');
+        if (donut) {
+          donut.style.setProperty('--s1-pct', s1p + '%');
+          donut.style.setProperty('--s12-pct', (s1p + s2p) + '%');
+        }
+      }
+    }
+
+    // ====== RENDER RESULTS ======
+    function renderResults() {
+      const gt = grandTotal();
+      const s1 = scopeTotal(1), s2 = scopeTotal(2), s3 = scopeTotal(3);
+      const s1p = gt > 0 ? (s1/gt)*100 : 0;
+      const s2p = gt > 0 ? (s2/gt)*100 : 0;
+      const s3p = gt > 0 ? (s3/gt)*100 : 0;
+      const perEmp = employeeCount > 0 ? gt / employeeCount : 0;
+
+      const scopeData = [
+        { num: 1, label: 'Scope 1 \u2013 Dogrudan Emisyonlar', total: s1, color: '#e74c3c', pct: s1p },
+        { num: 2, label: 'Scope 2 \u2013 Enerji Kaynakli', total: s2, color: '#f39c12', pct: s2p },
+        { num: 3, label: 'Scope 3 \u2013 Dolayli Emisyonlar', total: s3, color: '#3498db', pct: s3p },
+      ];
+
+      // Top contributors
+      const all = [];
+      categories.forEach(cat => cat.items.forEach(item => {
+        const em = item.value * item.factor;
+        if (em > 0) all.push({ label: item.label, emission: em });
+      }));
+      all.sort((a, b) => b.emission - a.emission);
+      const top5 = all.slice(0, 5);
+
+      // Recommendations
+      const recs = [];
+      if (gt > 0) {
+        if (s2/gt > 0.3) recs.push('Yenilenebilir enerji kaynaklarina (gunes paneli, ruzgar) gecis yaparak Scope 2 emisyonlarini %50-90 azaltabilirsiniz.');
+        if (categories[0].items[0].value > 5000) recs.push('Isinmada dogalgaz yerine isi pompasi kullanarak karbon emisyonunu onemli olcude dusurebilirsiniz.');
+        if (categories[1].items.some(i => i.value > 0)) recs.push('Sirket araclarini elektrikli/hibrit modellere donusturmeyi degerlendirin.');
+        if (categories[5].items[0].value > 50000) recs.push('Uzaktan calisma veya servis hizmeti ile personel ulasim emisyonlarini azaltin.');
+        if (categories[7].items[0].value > 1000) recs.push('Atik azaltma programlari ve geri donusum oranini artirarak Scope 3 emisyonlarini dusurun.');
+        if (categories[4].items[0].value > 0) recs.push('Video konferans kullanarak is seyahatlerini, ozellikle kisa mesafe ucuslari azaltin.');
+        if (categories[8].items[0].value > 100) recs.push('Dijital belge yonetim sistemi ile kagit tuketimini minimize edin.');
+        if (s1/gt > 0.5) recs.push('Scope 1 emisyonlari toplam karbon ayak izinizin yarisindan fazlasini olusturuyor - dogrudan yakit tuketimini azaltmaya oncelik verin.');
+      }
+      if (recs.length === 0 && gt > 0) recs.push('Mevcut emisyon seviyeniz oldukca dusuk. Karbon notrlukhHedefleri icin karbon dengeleme programlarini inceleyebilirsiniz.');
+
+      let scopeCards = '';
+      scopeData.forEach(s => {
+        let catRows = '';
+        scopeCats(s.num).forEach(cat => {
+          const ce = catEmission(cat);
+          if (ce > 0) catRows += `<div class="scope-cat-row"><span>${cat.icon} ${cat.label}</span><strong>${formatKg(ce)} kg</strong></div>`;
+        });
+        scopeCards += `<div class="card scope-card" style="border-top-color:${s.color}">
+          <div class="scope-card-head">
+            <span class="scope-num" style="background:${s.color}">${s.num}</span>
+            <div><h4>Scope ${s.num}</h4><small>${s.label}</small></div>
+          </div>
+          <div class="scope-card-value">${formatTon(s.total)} ton</div>
+          <div class="scope-card-bar"><div class="bar-fill" style="width:${s.pct}%;background:${s.color}"></div></div>
+          <span class="scope-card-pct">%${s.pct.toFixed(1)}</span>
+          <div class="scope-categories">${catRows}</div>
+        </div>`;
+      });
+
+      let contribRows = '';
+      top5.forEach((c, i) => {
+        const pct = top5[0].emission > 0 ? (c.emission / top5[0].emission) * 100 : 0;
+        contribRows += `<div class="contributor-row">
+          <span class="contrib-rank">#${i+1}</span>
+          <span class="contrib-label">${c.label}</span>
+          <div class="contrib-bar-wrap"><div class="contrib-bar" style="width:${pct}%"></div></div>
+          <strong class="contrib-value">${formatTon(c.emission)} ton</strong>
+        </div>`;
+      });
+
+      let recItems = '';
+      recs.forEach((r, i) => {
+        recItems += `<div class="rec-item"><span class="rec-num">${i+1}</span><p>${r}</p></div>`;
+      });
+
+      return `<div class="results-section">
+        <div class="card result-hero">
+          <div class="result-hero-inner">
+            <div class="result-main">
+              ${orgName ? `<span class="org-badge">${orgName} \u2013 ${reportYear}</span>` : ''}
+              <h2>Toplam Karbon Ayak Izi</h2>
+              <div class="grand-total">
+                <span class="total-value">${formatTon(gt)}</span>
+                <span class="total-unit">ton CO\u2082e / yil</span>
+              </div>
+              ${employeeCount > 0 ? `<div class="per-employee">Kisi Basi: <strong>${formatTon(perEmp)} ton CO\u2082e</strong> / calisan</div>` : ''}
+            </div>
+            <div class="result-chart">
+              <div class="donut-chart"><div class="donut-center"><span>100%</span></div></div>
+              <div class="chart-legend">
+                ${scopeData.map(s => `<div class="legend-item"><span class="legend-dot" style="background:${s.color}"></span><span>Scope ${s.num}: ${s.pct.toFixed(1)}%</span></div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="scope-cards-grid">${scopeCards}</div>
+        ${top5.length > 0 ? `<div class="card"><h3>\uD83C\uDFED En Buyuk Emisyon Kaynaklari</h3><div class="contributors-list">${contribRows}</div></div>` : ''}
+        ${recs.length > 0 ? `<div class="card recommendations"><h3>\uD83C\uDF31 Azaltim Onerileri</h3><div class="recs-list">${recItems}</div></div>` : ''}
+        <div class="card">
+          <h3>\uD83D\uDCD0 Hesaplama Metodolojisi</h3>
+          <div class="method-grid">
+            <div><h5>Standart</h5><p>GHG Protocol Corporate Standard</p></div>
+            <div><h5>Emisyon Faktorleri</h5><p>DEFRA/DESNZ 2024 (UK Government)</p></div>
+            <div><h5>Elektrik Faktoru</h5><p>IEA / Ember \u2013 Turkiye 2024</p></div>
+            <div><h5>GWP Degerleri</h5><p>IPCC AR5 (100 yillik)</p></div>
+          </div>
+          <p class="method-note">Hesaplama Formulu: <strong>Emisyon (kg CO\u2082e) = Faaliyet Verisi \u00D7 Emisyon Faktoru</strong></p>
+        </div>
+        <button class="btn-primary yazdir-btn" onclick="window.print()">\uD83D\uDDA8 Rapor Yazdir / PDF</button>
+      </div>`;
+    }
+
+    // ====== RENDER NAV ======
+    function renderNav() {
+      let html = '<div class="step-nav">';
+      if (activeStep > 0) html += `<button class="btn-nav" onclick="window.__prevStep()">\u2190 Onceki</button>`;
+      else html += '<div></div>';
+      if (activeStep < steps.length - 1) html += `<button class="btn-primary" onclick="window.__nextStep()">Sonraki Adim \u2192</button>`;
+      html += '</div>';
+      $('stepNav').innerHTML = html;
+    }
+
+    // ====== FULL RENDER ======
+    function render() {
+      renderSteps();
+      renderContent();
+      renderNav();
+    }
+
+    // ====== GLOBAL HANDLERS ======
+    window.__goStep = i => { activeStep = i; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    window.__nextStep = () => { if (activeStep < steps.length - 1) { activeStep++; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+    window.__prevStep = () => { if (activeStep > 0) { activeStep--; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); } };
+    window.__setOrg = v => { orgName = v; };
+    window.__setYear = v => { reportYear = parseInt(v) || new Date().getFullYear(); };
+    window.__setEmp = v => { employeeCount = parseInt(v) || 0; };
+    window.__updateItem = (catKey, itemKey, val) => {
+      const cat = categories.find(c => c.key === catKey);
+      if (!cat) return;
+      const item = cat.items.find(i => i.key === itemKey);
+      if (!item) return;
+      item.value = parseFloat(val) || 0;
+      // Update totals in current view without full re-render
+      renderSteps();
+      renderContent();
+      // Re-focus the input
+      setTimeout(() => {
+        const inp = document.querySelector(`input[oninput*="'${catKey}','${itemKey}'"]`);
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      }, 10);
+    };
+
+    // ====== INIT ======
+    render();
+
+  })();
+  </script>
+
+  <!-- Google Analytics (hlservis.com) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-RJWDH8EG7K"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-RJWDH8EG7K');
+  </script>
+</body>
+</html>
